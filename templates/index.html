@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Air Quality System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🌍 Smart Air Quality Monitor</h1>
+    <button onclick="getLocation()">Check Environment</button>
+
+    <div class="card main" id="aqiCard">
+        <h2 id="aqi">AQI: --</h2>
+        <p id="status">Status: -- 😐</p>
+        <p id="temp">Temperature: -- °C</p>
+        <p id="hum">Humidity: -- %</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>🎯 Goal-Based</h3>
+            <p id="goal">--</p>
+        </div>
+
+        <div class="card">
+            <h3>⚖️ Utility-Based</h3>
+            <p id="utility">--</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📈 Live AQI Trend</h3>
+        <canvas id="chart"></canvas>
+    </div>
+
+</div>
+
+<script>
+let chart;
+let dataHistory = [];
+let labels = [];
+
+// run every minute
+setInterval(getLocation, 60000);
+
+function getLocation() {
+    navigator.geolocation.getCurrentPosition(showPosition);
+}
+
+function showPosition(position) {
+    let lat = position.coords.latitude;
+    let lon = position.coords.longitude;
+
+    fetch(`/data?lat=${lat}&lon=${lon}`)
+    .then(res => res.json())
+    .then(data => {
+
+        document.getElementById("aqi").innerText = "AQI: " + data.aqi;
+        document.getElementById("temp").innerText = "Temperature: " + data.temperature + " °C";
+        document.getElementById("hum").innerText = "Humidity: " + data.humidity + " %";
+
+        updateStatus(data.aqi, data.status);
+
+        document.getElementById("goal").innerText = data.goal;
+        document.getElementById("utility").innerText = data.utility_best;
+
+        updateGraph(data.aqi);
+    });
+}
+
+// -------- Status + Color + Emoji --------
+function updateStatus(aqi, status) {
+    let card = document.getElementById("aqiCard");
+    let text = "Status: " + status;
+
+    card.classList.remove("good","moderate","bad");
+
+    if (aqi <= 50) {
+        card.classList.add("good");
+        text += " 😄";
+    } else if (aqi <= 100) {
+        card.classList.add("moderate");
+        text += " 🙂";
+    } else {
+        card.classList.add("bad");
+        text += " 😷";
+    }
+
+    document.getElementById("status").innerText = text;
+}
+
+// -------- Graph --------
+function updateGraph(aqi) {
+
+    let time = new Date().toLocaleTimeString();
+
+    if (dataHistory.length >= 10) {
+        dataHistory.shift();
+        labels.shift();
+    }
+
+    dataHistory.push(aqi);
+    labels.push(time);
+
+    let color = aqi <= 50 ? "green" : (aqi <= 100 ? "orange" : "red");
+
+    if(chart) chart.destroy();
+
+    chart = new Chart(document.getElementById("chart"), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "AQI Trend",
+                data: dataHistory,
+                borderColor: color,
+                tension: 0.4
+            }]
+        }
+    });
+}
+</script>
+
+</body>
+</html>
